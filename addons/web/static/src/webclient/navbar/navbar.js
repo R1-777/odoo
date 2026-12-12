@@ -1,3 +1,4 @@
+import { getVisibleSectionCount } from "./section_layout";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { DropdownGroup } from "@web/core/dropdown/dropdown_group";
@@ -141,62 +142,36 @@ export class NavBar extends Component {
             return;
         }
 
-        // Save initial state to further check if new render has to be done.
-        const initialAppSectionsExtra = this.currentAppSectionsExtra;
-        const firstInitialAppSectionExtra = [...initialAppSectionsExtra].shift();
-        const initialAppId = firstInitialAppSectionExtra && firstInitialAppSectionExtra.appID;
-
-        // Restore (needed to get offset widths)
+        // Restore all sections before measuring. Read widths in a single pass.
         const sections = [
             ...sectionsMenu.querySelectorAll(":scope > *:not(.o_menu_sections_more)"),
         ];
         for (const section of sections) {
             section.classList.remove("d-none");
         }
-        this.currentAppSectionsExtra = [];
-
-        // ------- Check overflowing sections -------
-        // use getBoundingClientRect to get unrounded values for width in order to avoid rounding problem
-        // with offsetWidth.
-        const sectionsAvailableWidth = getBoundingClientRect.call(sectionsMenu).width;
-        const sectionsTotalWidth = sections.reduce(
-            (sum, s) => sum + getBoundingClientRect.call(s).width,
-            0
+        const visibleCount = getVisibleSectionCount(
+            sections.map((section) => getBoundingClientRect.call(section).width),
+            getBoundingClientRect.call(sectionsMenu).width
         );
-        if (sectionsAvailableWidth < sectionsTotalWidth) {
-            // Sections are overflowing
-            // Initial width is harcoded to the width the more menu dropdown will take
-            let width = 46;
-            for (const section of sections) {
-                if (sectionsAvailableWidth < width + section.offsetWidth) {
-                    // Last sections are overflowing
-                    const overflowingSections = sections.slice(sections.indexOf(section));
-                    overflowingSections.forEach((s) => {
-                        // Hide from normal menu
-                        s.classList.add("d-none");
-                        // Show inside "more" menu
-                        const sectionId =
-                            s.dataset.section ||
-                            s.querySelector("[data-section]").getAttribute("data-section");
-                        const currentAppSection = this.currentAppSections.find(
-                            (appSection) => appSection.id.toString() === sectionId
-                        );
-                        this.currentAppSectionsExtra.push(currentAppSection);
-                    });
-                    break;
-                }
-                width += section.offsetWidth;
+
+        const previous = this.currentAppSectionsExtra;
+        const extra = [];
+        if (visibleCount < sections.length) {
+            const sectionsById = new Map(
+                this.currentAppSections.map((section) => [String(section.id), section])
+            );
+            for (const section of sections.slice(visibleCount)) {
+                section.classList.add("d-none");
+                // Dropdowns carry their section id on a nested label.
+                const id =
+                    section.dataset.section ||
+                    section.querySelector("[data-section]").dataset.section;
+                extra.push(sectionsById.get(id));
             }
         }
-
-        // ------- Final rendering -------
-        const firstCurrentAppSectionExtra = [...this.currentAppSectionsExtra].shift();
-        const currentAppId = firstCurrentAppSectionExtra && firstCurrentAppSectionExtra.appID;
-        if (
-            initialAppSectionsExtra.length === this.currentAppSectionsExtra.length &&
-            initialAppId === currentAppId
-        ) {
-            // Do not render if more menu items stayed the same.
+        this.currentAppSectionsExtra = extra;
+        // A menu reload can replace sections without changing their count.
+        if (previous.length === extra.length && previous.every((menu, i) => menu === extra[i])) {
             return;
         }
         return this.render();

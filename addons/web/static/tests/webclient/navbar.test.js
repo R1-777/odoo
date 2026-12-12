@@ -15,6 +15,7 @@ import {
 import { Component, onRendered, xml } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { NavBar } from "@web/webclient/navbar/navbar";
+import { getVisibleSectionCount } from "@web/webclient/navbar/section_layout";
 
 const systrayRegistry = registry.category("systray");
 
@@ -32,6 +33,18 @@ beforeEach(async () => {
     return () => {
         clearRegistry(systrayRegistry);
     };
+});
+
+test("reserve space for More only on overflow", () => {
+    expect(getVisibleSectionCount([], 0)).toBe(0);
+    expect(getVisibleSectionCount([60, 70], 130)).toBe(2);
+    expect(getVisibleSectionCount([60, 70], 106)).toBe(1);
+    expect(getVisibleSectionCount([60, 70], 105)).toBe(0);
+});
+
+test("use fractional widths when fitting sections before More", () => {
+    expect(getVisibleSectionCount([50.25, 50.25, 100], 146.25)).toBe(1);
+    expect(getVisibleSectionCount([50.25, 50.25, 100], 146.5)).toBe(2);
 });
 
 test.tags("desktop");
