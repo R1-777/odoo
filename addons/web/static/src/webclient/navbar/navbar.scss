@@ -250,3 +250,11 @@ body.o_is_superuser .o_menu_systray {
     border-image: repeating-linear-gradient(135deg, #d9b904, #d9b904 10px, #373435 10px, #373435 20px) 2;
     border-image-width: map-get($border-widths, 2);
 }
+
+// Draw inside the navbar so the focus indicator survives edge clipping.
+@media (forced-colors: active) {
+    .o_main_navbar :is(a, button, [tabindex]):focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: -3px;
+    }
+}
